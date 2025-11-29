@@ -1,0 +1,45 @@
+name: AWS Cost Optimization Bot
+
+on:
+  workflow_dispatch:
+
+jobs:
+  run_optimizer:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.8'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run the optimization script
+        id: run_script
+        run: |
+          report=$(python src/main.py)
+          EOF=$(dd if=/dev/urandom bs=15 count=1 status=none | base64)
+          echo "report<<$EOF" >> "$GITHUB_OUTPUT"
+          echo "$report" >> "$GITHUB_OUTPUT"
+          echo "$EOF" >> "$GITHUB_OUTPUT"
+        env:
+          # In a real-world scenario, you would configure these secrets in your
+          # GitHub repository settings.
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_REGION: 'us-east-1'
+
+      - name: Create GitHub issue with the report
+        uses: actions/create-issue@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          title: "AWS Cost Optimization Report - $(date +'%Y-%m-%d')"
+          body: ${{ steps.run_script.outputs.report }}
+          labels: finops, cost-optimization
